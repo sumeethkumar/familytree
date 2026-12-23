@@ -14,6 +14,8 @@ if (!connectionString) {
 const client = postgres(connectionString, {
   max: 10,
   prepare: false,
+  // Nile only accepts TLS connections.
+  ssl: 'require',
 })
 
 // Drizzle ORM v1 requires the client to be passed as an object.
