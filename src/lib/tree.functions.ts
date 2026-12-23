@@ -36,7 +36,15 @@ function toPerson(r: PersonRow): Person {
 }
 
 async function seedIfEmpty() {
-  const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(people)
+  let count: number
+  try {
+    ;[{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(people)
+  } catch (error) {
+    const cause = (error as { cause?: unknown }).cause
+    const reason = cause instanceof Error ? cause.message : String(cause ?? error)
+    console.error('Database query failed:', cause ?? error)
+    throw new Error(`Database error: ${reason}`)
+  }
   if (count > 0) return
   const ids = new Map<string, number>()
   for (const s of naikFamily) {
