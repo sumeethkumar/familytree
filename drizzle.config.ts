@@ -1,13 +1,18 @@
-import 'dotenv/config'
-import { defineConfig } from 'drizzle-kit'
+import { NodePgDatabase, drizzle } from "drizzle-orm/node-postgres";
+import pkg from "pg";
+const { Client } = pkg;
+import { sql } from "drizzle-orm";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error('DATABASE_URL is required. Set it in your .env file.')
-}
+export const client = new Client({
+  connectionString: process.env.NILEDB_URL,
+});
 
-export default defineConfig({
-  dialect: 'postgresql',
-  schema: './db/schema.ts',
-  out: './db/migrations',
-  dbCredentials: { url: process.env.DATABASE_URL },
-})
+await client.connect();
+
+// check the connection
+const res = await client.query("SELECT $1::text as message", [
+  "Client connected to Nile",
+]);
+console.log(res.rows[0].message);
+
+export const db = drizzle(client, { logger: true });
