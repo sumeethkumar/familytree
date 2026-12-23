@@ -1,13 +1,13 @@
-
 import 'dotenv/config'
 import postgres from 'postgres'
 import { drizzle } from 'drizzle-orm/postgres-js'
 
-const connectionString = process.env.DATABASE_URL
+const connectionString =
+  process.env.NILEDB_POSTGRES_URL ?? process.env.NILEDB_URL ?? process.env.DATABASE_URL
 
 if (!connectionString) {
   throw new Error(
-    'DATABASE_URL is not set. Copy .env.example to .env and configure your local PostgreSQL connection.'
+    'No database URL found. Set NILEDB_POSTGRES_URL (or DATABASE_URL) in your environment.'
   )
 }
 
