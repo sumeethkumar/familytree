@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Crown, HandHeart, Plus, Heart } from 'lucide-react'
+import { Crown, HandHeart, Plus, Heart, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { NODE } from '@/lib/layout'
 import { fullName, lifeSummary, photoUrl, type Person } from '@/lib/types'
@@ -21,6 +21,7 @@ interface Props {
   onAddChild: (p: Person) => void
   onAddParent: (p: Person) => void
   onAddSpouse: (p: Person) => void
+  onDelete: (p: Person) => void
 }
 
 const ringByGender = {
@@ -50,6 +51,7 @@ export function PersonNode({
   onAddChild,
   onAddParent,
   onAddSpouse,
+  onDelete,
 }: Props) {
   const isAncestor = p.kind === 'ancestor'
   const name = fullName(p)
@@ -229,6 +231,13 @@ export function PersonNode({
               onClick={() => onAddSpouse(p)}
             />
           )}
+          <ActionBubble
+            label="Delete this person"
+            className="action-pop-down"
+            danger
+            style={{ transform: 'translate(-50%, 96px)' }}
+            onClick={() => onDelete(p)}
+          />
         </div>
       )}
     </div>
@@ -241,12 +250,14 @@ function ActionBubble({
   className,
   style,
   heart,
+  danger,
 }: {
   label: string
   onClick: () => void
   className?: string
   style?: React.CSSProperties
   heart?: boolean
+  danger?: boolean
 }) {
   return (
     <button
@@ -261,11 +272,12 @@ function ActionBubble({
       className={cn(
         'absolute top-0 left-0 flex items-center gap-1 rounded-full bg-gradient-to-b from-emerald-300 to-emerald-600 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-emerald-950 shadow-lg shadow-emerald-500/40 ring-2 ring-black/30 transition hover:brightness-110',
         heart && 'from-pink-300 to-pink-600 text-pink-950 shadow-pink-500/40',
+        danger && 'from-red-400 to-red-700 text-red-50 shadow-red-600/50',
         className,
       )}
       style={style}
     >
-      <Plus className="size-3.5" strokeWidth={3} />
+      {danger ? <Trash2 className="size-3.5" strokeWidth={2.5} /> : <Plus className="size-3.5" strokeWidth={3} />}
       {label}
     </button>
   )

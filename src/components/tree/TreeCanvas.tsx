@@ -20,6 +20,7 @@ interface Props {
   onAddChild: (p: Person) => void
   onAddParent: (p: Person) => void
   onAddSpouse: (p: Person) => void
+  onDelete: (p: Person) => void
 }
 
 interface View {
@@ -42,7 +43,7 @@ function rootPath(f: { x: number; y: number }, t: { x: number; y: number }) {
 }
 
 export const TreeCanvas = forwardRef<TreeCanvasHandle, Props>(function TreeCanvas(
-  { layout, editMode, genderFilter, matches, onOpen, onAddChild, onAddParent, onAddSpouse },
+  { layout, editMode, genderFilter, matches, onOpen, onAddChild, onAddParent, onAddSpouse, onDelete },
   ref,
 ) {
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -432,6 +433,10 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, Props>(function TreeCanva
             onAddSpouse={(p) => {
               setActionsFor(null)
               onAddSpouse(p)
+            }}
+            onDelete={(p) => {
+              setActionsFor(null)
+              onDelete(p)
             }}
           />
         ))}
