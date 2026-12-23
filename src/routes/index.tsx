@@ -7,8 +7,8 @@ import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { computeLayout } from '@/lib/layout'
-import { getTree, lockEdit, savePerson, unlockEdit } from '@/lib/tree.functions'
-import type { Gender, Person } from '@/lib/types'
+import { getTree, lockEdit, removeSinglePerson, savePerson, unlockEdit } from '@/lib/tree.functions'
+import { fullName, type Gender, type Person } from '@/lib/types'
 import { TreeCanvas, type TreeCanvasHandle } from '@/components/tree/TreeCanvas'
 import { PersonSheet, type SheetTarget } from '@/components/tree/PersonSheet'
 import { SearchPanel, matchPeople, type SearchQuery } from '@/components/tree/SearchPanel'
@@ -31,6 +31,27 @@ function Home() {
   const [unlockOpen, setUnlockOpen] = useState(false)
   const [currentId, setCurrentId] = useState<number | null>(null)
   const canvas = useRef<TreeCanvasHandle>(null)
+  const [pendingDelete, setPendingDelete] = useState<Person | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return
+    setDeleting(true)
+    try {
+      const r = await removeSinglePerson({ data: { id: pendingDelete.id } })
+      toast.success(
+        r.reconnected > 0
+          ? `Removed. ${r.reconnected} ${r.reconnected === 1 ? 'child was' : 'children were'} reconnected to the parent above.`
+          : 'Removed from the tree',
+      )
+      setPendingDelete(null)
+      await refresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not delete')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const layout = useMemo(() => computeLayout(people), [people])
   const matches = useMemo(() => new Set(results?.map((r) => r.id) ?? []), [results])
@@ -150,7 +171,36 @@ function Home() {
           })
         }
         onAddSpouse={(p) => setSheet({ mode: 'create', kind: 'spouse', spouseOfId: p.id, gender: p.gender === 'female' ? 'male' : 'female' })}
+        onDelete={setPendingDelete}
       />
+
+      <Dialog open={pendingDelete != null} onOpenChange={(open) => !open && !deleting && setPendingDelete(null)}>
+        <DialogContent className="border-red-400/30 bg-stone-950 text-amber-50">
+          <DialogHeader>
+            <DialogTitle className="font-display text-amber-50">
+              Delete {pendingDelete ? (pendingDelete.kind === 'ancestor' ? 'this unknown ancestor' : fullName(pendingDelete)) : ''}?
+            </DialogTitle>
+            <DialogDescription className="text-pretty leading-relaxed text-amber-100/70">
+              {pendingDelete?.kind === 'spouse'
+                ? 'Only this spouse will be removed. Their children stay in the tree under the blood-line parent.'
+                : 'Only this person will be removed. Their children will be connected directly to the parent above. Any spouse attached to this person will also be removed.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" disabled={deleting} onClick={() => setPendingDelete(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={deleting}
+              onClick={confirmDelete}
+              className="bg-red-600 text-red-50 hover:bg-red-500"
+            >
+              {deleting && <Loader2 className="size-4 animate-spin" />}
+              Delete this person
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Top bar */}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-3 p-4">
