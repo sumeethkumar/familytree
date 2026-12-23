@@ -11,7 +11,14 @@ if (!connectionString) {
   )
 }
 
+// Nile's Vercel integration provides a URL without credentials and supplies them
+// separately. Without them, postgres.js falls back to the OS user ("vercel-functions").
+const user = process.env.NILEDB_USER
+const password = process.env.NILEDB_PASSWORD
+
 const client = postgres(connectionString, {
+  ...(user ? { username: user } : {}),
+  ...(password ? { password } : {}),
   max: 10,
   prepare: false,
   // Nile only accepts TLS connections.

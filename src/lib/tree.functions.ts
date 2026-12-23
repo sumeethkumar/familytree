@@ -2,8 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { deleteCookie, getCookie, setCookie } from '@tanstack/react-start/server'
 import { asc, inArray, eq, sql } from 'drizzle-orm'
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { put } from '@vercel/blob'
 import { z } from 'zod'
 import { db } from '../../db/index.js'
 import { people, type PersonRow } from '../../db/schema.js'
@@ -149,9 +148,12 @@ async function storePhoto(dataUrl: string) {
   const bytes = Buffer.from(m[2], 'base64')
   if (bytes.byteLength > 2_000_000) throw new Error('Photo is too large.')
   const key = `${randomUUID()}.${m[1].split('/')[1]}`
-  const photoDir = join(process.cwd(), 'uploads', 'photos')
-  await mkdir(photoDir, { recursive: true })
-  await writeFile(join(photoDir, key), bytes, { flag: 'wx' })
+  await put(`photos/${key}`, bytes, {
+    access: 'private',
+    contentType: m[1],
+    addRandomSuffix: false,
+    allowOverwrite: false,
+  })
   return key
 }
 
