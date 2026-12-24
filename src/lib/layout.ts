@@ -114,8 +114,19 @@ export function computeLayout(people: Person[]): TreeLayout {
       cursor += width.get(k.id)! + SIBLING_GAP
       const child = nodes.get(k.id)!
       const spouseNode = k.parentSpouseId != null ? nodes.get(k.parentSpouseId) : undefined
-      const fromX = spouseNode && spouseNode.person.spouseOfId === id ? (x + spouseNode.x) / 2 : x
-      const fromY = spouseNode && spouseNode.person.spouseOfId === id ? y + 6 : y + NODE / 2
+      const spouseIndex = spouseNode && spouseNode.person.spouseOfId === id
+        ? spouses.findIndex((spouse) => spouse.id === k.parentSpouseId)
+        : -1
+      const hasMarriageLink = spouseIndex >= 0 && spouseNode != null
+      const fromX = hasMarriageLink ? (x + spouseNode.x) / 2 : x
+      // Children of later spouses branch from the apex of that spouse's
+      // curved marriage line. Starting at the same y as the first marriage
+      // makes the midpoint overlap the previous spouse's node.
+      const fromY = hasMarriageLink
+        ? spouseIndex === 0
+          ? y + 6
+          : y - NODE / 2 - (120 + spouseIndex * 14) / 2
+        : y + NODE / 2
       links.push({
         id: `l${id}-${k.id}`,
         parentId: id,
