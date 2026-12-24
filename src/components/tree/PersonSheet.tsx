@@ -133,7 +133,7 @@ export function PersonSheet({ target, people, editMode, onClose, onChanged, onNa
           <Profile person={target.person} byId={byId} people={people} editMode={editMode} onNavigate={onNavigate} onEdit={onEdit} />
         )}
         {(target?.mode === 'edit' || target?.mode === 'create') && (
-          <EditForm key={target.mode === 'edit' ? target.person.id : `new-${target.kind}-${target.parentId}-${target.spouseOfId}-${target.insertParentForId}`} target={target} byId={byId} people={people} onClose={onClose} onChanged={onChanged} />
+          <EditForm key={target.mode === 'edit' ? target.person.id : `new-${target.kind}-${target.parentId}-${target.parentSpouseId}-${target.spouseOfId}-${target.insertParentForId}`} target={target} byId={byId} people={people} onClose={onClose} onChanged={onChanged} />
         )}
       </SheetContent>
     </Sheet>
