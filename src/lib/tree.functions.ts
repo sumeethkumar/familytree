@@ -2,8 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { deleteCookie, getCookie, setCookie } from '@tanstack/react-start/server'
 import { asc, inArray, eq, sql } from 'drizzle-orm'
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { put } from '@vercel/blob'
 import { z } from 'zod'
 import { db } from '../../db/index.js'
 import { people, type PersonRow } from '../../db/schema.js'
@@ -36,7 +35,15 @@ function toPerson(r: PersonRow): Person {
 }
 
 async function seedIfEmpty() {
-  const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(people)
+  let count: number
+  try {
+    ;[{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(people)
+  } catch (error) {
+    const cause = (error as { cause?: unknown }).cause
+    const reason = cause instanceof Error ? cause.message : String(cause ?? error)
+    console.error('Database query failed:', cause ?? error)
+    throw new Error(`Database error: ${reason}`)
+  }
   if (count > 0) return
   const ids = new Map<string, number>()
   for (const s of naikFamily) {
@@ -141,9 +148,12 @@ async function storePhoto(dataUrl: string) {
   const bytes = Buffer.from(m[2], 'base64')
   if (bytes.byteLength > 2_000_000) throw new Error('Photo is too large.')
   const key = `${randomUUID()}.${m[1].split('/')[1]}`
-  const photoDir = join(process.cwd(), 'uploads', 'photos')
-  await mkdir(photoDir, { recursive: true })
-  await writeFile(join(photoDir, key), bytes, { flag: 'wx' })
+  await put(`photos/${key}`, bytes, {
+    access: 'private',
+    contentType: m[1],
+    addRandomSuffix: false,
+    allowOverwrite: false,
+  })
   return key
 }
 
@@ -271,6 +281,42 @@ export const deletePerson = createServerFn({ method: 'POST' })
     await db.update(people).set({ parentSpouseId: null }).where(inArray(people.parentSpouseId, [...doomed]))
     await db.delete(people).where(inArray(people.id, [...doomed]))
     return { removed: doomed.size }
+  })
+
+/**
+ * Removes exactly one node. Its children are re-attached to its own parent so
+ * the line of descent stays connected. Spouse nodes that only exist as partners
+ * of the removed person are removed with them, because they cannot stand alone.
+ */
+export const removeSinglePerson = createServerFn({ method: 'POST' })
+  .validator(z.object({ id: z.number().int() }))
+  .handler(async ({ data }) => {
+    requireEditor()
+    return db.transaction(async (tx) => {
+      const [target] = await tx.select().from(people).where(eq(people.id, data.id))
+      if (!target) throw new Error('That person no longer exists.')
+
+      if (target.kind === 'spouse') {
+        await tx.update(people).set({ parentSpouseId: null }).where(eq(people.parentSpouseId, target.id))
+        await tx.delete(people).where(eq(people.id, target.id))
+        return { removed: 1, reconnected: 0 }
+      }
+
+      const children = await tx.select({ id: people.id }).from(people).where(eq(people.parentId, target.id))
+      await tx
+        .update(people)
+        .set({
+          parentId: target.parentId,
+          parentSpouseId: target.parentId ? target.parentSpouseId : null,
+        })
+        .where(eq(people.parentId, target.id))
+
+      const partners = await tx.select({ id: people.id }).from(people).where(eq(people.spouseOfId, target.id))
+      const removedIds = [target.id, ...partners.map((p) => p.id)]
+      await tx.update(people).set({ parentSpouseId: null }).where(inArray(people.parentSpouseId, removedIds))
+      await tx.delete(people).where(inArray(people.id, removedIds))
+      return { removed: removedIds.length, reconnected: children.length }
+    })
   })
 
 export const reorderChild = createServerFn({ method: 'POST' })

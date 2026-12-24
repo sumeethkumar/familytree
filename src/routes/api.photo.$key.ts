@@ -1,19 +1,37 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { get } from '@vercel/blob'
+
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 export const Route = createFileRoute('/api/photo/$key')({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         if (!/^[\w-]+\.(jpeg|png|webp)$/.test(params.key)) return new Response('Not found', { status: 404 })
         try {
-          const bytes = await readFile(join(process.cwd(), 'uploads', 'photos', params.key))
-          const contentType = params.key.endsWith('.png') ? 'image/png' : params.key.endsWith('.webp') ? 'image/webp' : 'image/jpeg'
-          return new Response(bytes, {
-            headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=31536000, immutable' },
+          const result = await get(`photos/${params.key}`, {
+            access: 'private',
+            ifNoneMatch: request.headers.get('if-none-match') ?? undefined,
           })
-        } catch {
+          if (!result) return new Response('Not found', { status: 404 })
+
+          // Keys are random UUIDs and never overwritten, so the content is immutable.
+          const cacheControl = 'public, max-age=31536000, immutable'
+          if (result.statusCode === 304) {
+            return new Response(null, { status: 304, headers: { ETag: result.blob.etag, 'Cache-Control': cacheControl } })
+          }
+          if (!ALLOWED_TYPES.includes(result.blob.contentType)) return new Response('Not found', { status: 404 })
+
+          return new Response(result.stream, {
+            headers: {
+              'Content-Type': result.blob.contentType,
+              'X-Content-Type-Options': 'nosniff',
+              ETag: result.blob.etag,
+              'Cache-Control': cacheControl,
+            },
+          })
+        } catch (error) {
+          console.error('Error serving photo:', error)
           return new Response('Not found', { status: 404 })
         }
       },
