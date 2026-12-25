@@ -118,15 +118,15 @@ export function computeLayout(people: Person[]): TreeLayout {
         ? spouses.findIndex((spouse) => spouse.id === k.parentSpouseId)
         : -1
       const hasMarriageLink = spouseIndex >= 0 && spouseNode != null
-      const fromX = hasMarriageLink ? (x + spouseNode.x) / 2 : x
-      // Children of later spouses branch from the apex of that spouse's
-      // curved marriage line. Starting at the same y as the first marriage
-      // makes the midpoint overlap the previous spouse's node.
-      const fromY = hasMarriageLink
-        ? spouseIndex === 0
-          ? y + 6
-          : y - NODE / 2 - (120 + spouseIndex * 14) / 2
-        : y + NODE / 2
+      // First marriage: children branch from the heart between the couple.
+      // Later marriages: the midpoint falls on an earlier spouse's node, so
+      // children branch directly from their own parent's node instead.
+      const fromX = !hasMarriageLink
+        ? x
+        : spouseIndex === 0
+          ? (x + spouseNode.x) / 2
+          : spouseNode.x
+      const fromY = hasMarriageLink && spouseIndex === 0 ? y + 6 : y + NODE / 2
       links.push({
         id: `l${id}-${k.id}`,
         parentId: id,
